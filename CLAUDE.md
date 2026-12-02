@@ -104,6 +104,7 @@ Concurrency: the upload runs on the `AsyncWebServer` task while `loop()` renders
 - `src/secrets.h` — gitignored; **no longer used** (Wi-Fi comes from NVS / the app).
 - `src/gengar/` + `src/gengar_frames.h` — the old baked-in Gengar boot frames; **no longer referenced** (the robot eyes replaced them), kept for reference.
 - `sample.ino` (project root, NOT in `src/`) — the original Waveshare reference sketch. **Do not move it into `src/`** — PlatformIO converts `.ino` → `.cpp` and compiles everything in `src/`, so it would conflict with `main.cpp`. `build_src_filter` does not help because the filter runs after the `.ino` conversion.
+- `e_badge/` — a **separate Arduino IDE sketch** for a different badge (240×240 GC9A01 TFT + LED matrix); see `e_badge/README.md`. Not built by PlatformIO and not related to this firmware's code.
 - `test/` — PlatformIO scaffolding, unused.
 
 ## Operational notes
