@@ -4,3 +4,8 @@
 .vscode/launch.json
 .vscode/ipch
 src/secrets.h
+
+# local tool output / editor settings
+firebase-debug.log
+*.log
+.vscode/settings.json
