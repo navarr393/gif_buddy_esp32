@@ -57,14 +57,19 @@ Endpoints served by `AsyncWebServer` on port 80:
 
 - `GET /` — plain-text liveness + IP + RSSI
 - `GET /gif` — JSON: `{ready, size, capacity}` of the upload buffer
-- `POST /gif` — raw bytes (any content type). Body handler streams chunks into `gifBuf` in PSRAM, flips `gifReady=true` on the final chunk.
+- `POST /gif` — raw bytes (any content type). Body handler streams chunks into `gifBuf` in PSRAM, flips `gifReady=true` on the final chunk. Optional `?scale=full|native` query param sets the display mode for this upload.
+- `GET /scale?mode=full|native` — live-toggles how the GIF is sized (`full`/`fill` = nearest-neighbor scale to cover the panel, cropping overflow; `native` = 1:1 centered, the default). Sets `gifNeedsReopen` so `loop()` recomputes `gifScale`/origin and redraws without a re-upload. Returns `{scale}`.
 
 `AsyncWebServer` runs on its own FreeRTOS task, so the main `loop()` (which renders frames) is not blocked by request handling. The single shared GIF buffer is `ps_malloc`'d in `setup()` (capacity `GIF_MAX_BYTES`, currently 4 MB) and never resized.
 
 ## GIF data path
 
-- **Baseline (current `loop()`):** 20 baked-in Gengar frames are stored in flash as `const uint8_t[]` RGB565 LE arrays (`src/gengar/frame_NN_delay-0.c`, declared in `src/gengar_frames.h`). The loop iterates them with `gfx->draw16bitRGBBitmap(...)` + `flush()` + `delay()`.
-- **Target (step 3, not yet implemented):** replace that loop with `bitbank2/AnimatedGIF` decoding the in-PSRAM buffer at `gifBuf`, honoring each frame's own delay.
+`loop()` renders one of two sources depending on whether a GIF has been uploaded:
+
+- **Uploaded GIF (primary):** once `POST /gif` completes it sets `gifNeedsReopen`; `loop()` then `gif.open()`s the in-PSRAM buffer at `gifBuf` with `bitbank2/AnimatedGIF` and centers it using the canvas dimensions (`gifOriginX/Y`). Each iteration calls `gif.playFrame(false, &delayMs)` + `gfx->flush()`, honoring the frame's own delay; it loops on end-of-animation (`rc == 0` → `gif.reset()`) and closes on decode error (`rc < 0`). `gif.begin(GIF_PALETTE_RGB565_LE)` is set once in `setup()`. The per-line decode callback is `GIFDraw()`, which has a transparency-aware slow path (`drawPixel`) and a fast path (`draw16bitRGBBitmap` into a static `lineBuf`).
+- **Gengar fallback:** until a GIF arrives (or after a decode error), `playGengarFallback()` iterates 20 baked-in frames stored in flash as `const uint8_t[]` RGB565 LE arrays (`src/gengar/frame_NN_delay-0.c`, declared in `src/gengar_frames.h`) with `gfx->draw16bitRGBBitmap(...)` + `flush()` + `delay(FRAME_DELAY_MS)`. It bails early if an upload starts (`gifBusyUploading`/`gifNeedsReopen`) so a new GIF takes over promptly.
+
+Concurrency: the upload runs on the `AsyncWebServer` task while `loop()` renders, so the two coordinate through `volatile` flags — `gifBusyUploading` (loop idles instead of reading a half-written buffer), `gifNeedsReopen` (loop reopens the decoder), plus `gifReady`/`gifSize`/`gifUploadError` surfaced to the GET endpoints.
 
 ## Source layout (only the non-obvious bits)
 
