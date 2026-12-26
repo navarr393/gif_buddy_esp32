@@ -1,6 +1,6 @@
 # GIF Buddy ESP32 firmware
 
-[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/algotechdesign)
+<a href="https://buymeacoffee.com/algotechdesign"><img src="assets/buy-me-a-coffee.png" alt="Buy me a coffee" height="50"></a>
 
 Two hardware targets are kept in this repository:
 
